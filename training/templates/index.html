@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Oil Palm Disease Detection Dashboard</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f0f2f5;
+      margin: 0;
+      padding: 20px;
+    }
+    h1 {
+      color: #2c3e50;
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    .dashboard-container {
+      display: flex;
+      gap: 20px;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+    .video-panel {
+      flex: 2;
+      position: relative;
+    }
+    .video-container {
+      position: relative;
+      display: inline-block;
+    }
+    .crosshair {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 30px;
+      height: 30px;
+      border: 2px solid red;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .crosshair::before, .crosshair::after {
+      content: '';
+      position: absolute;
+      background: red;
+    }
+    .crosshair::before {
+      width: 2px;
+      height: 100%;
+      left: 50%;
+      transform: translateX(-50%);
+    }
+    .crosshair::after {
+      width: 100%;
+      height: 2px;
+      top: 50%;
+      transform: translateY(-50%);
+    }
+    .info-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .info-card {
+      background: white;
+      padding: 15px;
+      border-radius: 8px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    .info-title {
+      font-weight: bold;
+      margin-bottom: 10px;
+      color: #2c3e50;
+      font-size: 16px;
+    }
+    .info-value {
+      font-size: 24px;
+      color: #3498db;
+      text-align: center;
+      margin: 10px 0;
+    }
+    .danger-value {
+      color: #e74c3c;
+    }
+    .record-btn {
+      width: 100%;
+      padding: 12px;
+      font-size: 16px;
+      background-color: #3498db;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background-color 0.3s;
+    }
+    .record-btn:hover {
+      background-color: #2980b9;
+    }
+    .record-btn:disabled {
+      background-color: #95a5a6;
+      cursor: not-allowed;
+    }
+    #status {
+      color: #27ae60;
+      text-align: center;
+      margin: 10px 0;
+      min-height: 20px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 20px;
+      background: white;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    th, td {
+      padding: 10px;
+      text-align: center;
+      border: 1px solid #ddd;
+    }
+    th {
+      background-color: #f2f2f2;
+      font-weight: bold;
+    }
+    tr:nth-child(even) {
+      background-color: #f9f9f9;
+    }
+    .export-btn {
+      display: block;
+      margin: 20px auto 0;
+      padding: 10px 20px;
+      font-size: 16px;
+      background-color: #2ecc71;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background-color 0.3s;
+    }
+    .export-btn:hover {
+      background-color: #27ae60;
+    }
+  </style>
+</head>
+<body>
+  <h1>🌴 Oil Palm Disease Detection Dashboard</h1>
+
+  <div class="dashboard-container">
+    <!-- Left Panel - Video Feed -->
+    <div class="video-panel">
+      <div class="video-container">
+        <img src="/video_feed" width="640" height="480">
+        <div class="crosshair"></div>
+      </div>
+    </div>
+
+    <!-- Right Panel - Information -->
+    <div class="info-panel">
+      <div class="info-card">
+        <div class="info-title">Infected Trees Detected</div>
+        <div class="info-value danger-value" id="infected-count">0</div>
+      </div>
+
+      <div class="info-card">
+        <div class="info-title">Drone GPS Location</div>
+        <div class="info-value" id="gps-location">-</div>
+      </div>
+
+      <button class="record-btn" id="record-btn" onclick="recordTree()" disabled>📌 Record Selected Tree</button>
+      <div class="info-card">
+        <label>
+          <input type="checkbox" id="auto-record-toggle" onchange="toggleAutoRecord()">
+          Enable Auto Record When in Crosshair
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <div style="max-width: 1200px; margin: 0 auto;">
+    <h2>Suspected Infected Trees Data</h2>
+    <table id="data-table">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Latitude</th>
+          <th>Longitude</th>
+          <th>Infection Score</th>
+          <th>Timestamp</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in data %}
+        <tr>
+          <td>{{ row[0] }}</td>
+          <td>{{ row[1] }}</td>
+          <td>{{ row[2] }}</td>
+          <td>{{ row[3] }}</td>
+          <td>{{ row[4] }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <button class="export-btn" onclick="exportCSV()">📁 Export to CSV</button>
+  </div>
+
+  <script>
+    // Track selected tree and recorded entries to prevent duplicates
+    let selectedTree = null;
+    const recordedEntries = new Set();
+    
+    // Function to update the UI with detection data
+    function updateDetectionData(data) {
+      // Update infected tree count
+      document.getElementById('infected-count').textContent = data.detections.length;
+      
+      // Update GPS location
+      if (data.gps) {
+        document.getElementById('gps-location').textContent = 
+          `${data.gps.lat.toFixed(6)}, ${data.gps.lon.toFixed(6)}`;
+      }
+      
+      // Check if any tree is selected (in crosshair)
+      selectedTree = data.detections.find(d => d.selected);
+      const recordBtn = document.getElementById('record-btn');
+      
+      if (selectedTree) {
+        recordBtn.disabled = false;
+        recordBtn.textContent = `📌 Record Tree #${selectedTree.id} (${(selectedTree.confidence*100).toFixed(1)}%)`;
+      } else {
+        recordBtn.disabled = true;
+        recordBtn.textContent = '📌 Record Selected Tree';
+      }
+    }
+    
+    // Function to record the selected tree
+    function recordTree() {
+      if (!selectedTree) return;
+      
+      // Create a unique identifier for this entry
+      const entryId = `${selectedTree.id}-${selectedTree.confidence.toFixed(2)}`;
+      
+      // Check if already recorded
+      if (recordedEntries.has(entryId)) {
+        document.getElementById('status').textContent = '⚠️ This tree has already been recorded';
+        return;
+      }
+      
+      fetch('/record', {
+        method: 'POST'
+      })
+      .then(response => response.json())
+      .then(data => {
+        const status = document.getElementById('status');
+        if (data.status === 'success') {
+          recordedEntries.add(entryId);
+          const table = document.getElementById('data-table').getElementsByTagName('tbody')[0];
+          const newRow = table.insertRow();
+          data.row.forEach(cellText => {
+            const cell = newRow.insertCell();
+            cell.textContent = cellText;
+          });
+          status.textContent = '✅ Tree recorded successfully!';
+        } else {
+          status.textContent = '⚠️ ' + data.message;
+        }
+      });
+    }
+
+    function exportCSV() {
+      fetch('/export')
+      .then(response => response.json())
+      .then(data => {
+        alert('✅ Data exported to infected_trees.csv');
+      });
+    }
+
+    // Set up WebSocket or polling to get real-time detection data
+    function fetchDetectionData() {
+      fetch('/get_detection_data')
+        .then(response => response.json())
+        .then(data => updateDetectionData(data))
+        .catch(console.error);
+    }
+
+    function toggleAutoRecord() {
+      const enabled = document.getElementById('auto-record-toggle').checked;
+      fetch('/toggle_auto_record', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ enabled })
+      })
+      .then(res => res.json())
+      .then(data => {
+        console.log('Auto record set to:', data.enabled);
+      });
+    }
+    
+    // Fetch data every 500ms
+    setInterval(fetchDetectionData, 500);
+    fetchDetectionData(); // Initial fetch
+  </script>
+</body>
+</html>

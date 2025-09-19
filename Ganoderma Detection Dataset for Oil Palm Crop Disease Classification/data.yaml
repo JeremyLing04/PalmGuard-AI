@@ -1,0 +1,8 @@
+path: D:/AI for impact/Ganoderma Detection Dataset for Oil Palm Crop Disease Classification
+
+train: images/train
+val: images/valid
+test: images/test
+
+names:
+  0: Ganoderma

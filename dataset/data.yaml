@@ -1,0 +1,8 @@
+path: D:/AI for impact/dataset
+
+train: images/train
+val: images/valid
+test: images/test
+
+names:
+  0: Ganoderma
